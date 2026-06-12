@@ -1,4 +1,4 @@
-package com.pyj.playground.global.common;
+package com.pyj.playground.global.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;

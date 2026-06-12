@@ -1,4 +1,4 @@
-package com.pyj.playground.global.config;
+package com.pyj.playground.global.common;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;
