@@ -1,4 +1,6 @@
 package com.pyj.playground.domain.post.dto;
 
-public record PostResponse() {
+import java.time.LocalDateTime;
+
+public record PostResponse(Long id, String title, String content, LocalDateTime createdAt) {
 }

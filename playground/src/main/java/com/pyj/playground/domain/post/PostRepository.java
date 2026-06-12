@@ -1,4 +1,7 @@
-package com.pyj.playground.domain.post.entity;
+package com.pyj.playground.domain.post;
 
-public class PostRepository {
+import com.pyj.playground.domain.post.entity.Post;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface PostRepository extends JpaRepository<Post, Long> {
 }

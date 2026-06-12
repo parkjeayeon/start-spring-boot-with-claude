@@ -29,6 +29,12 @@ dependencies {
 	compileOnly("org.projectlombok:lombok")
 	annotationProcessor("org.projectlombok:lombok")
 
+	// Cycle 1 — MapStruct (Entity -> DTO)
+	implementation("org.mapstruct:mapstruct:1.6.3")
+	annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
+	// required when combined with Lombok: lets MapStruct see Lombok-generated code
+	annotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
+
 	// Cycle 1 — Flyway
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
