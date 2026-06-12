@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/playground
+    username: playground
+    password: playground
+
+logging:
+  level:
+    org.hibernate.SQL: debug   # 로컬에서만 SQL 로그

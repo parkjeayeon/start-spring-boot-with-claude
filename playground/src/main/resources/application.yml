@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: playground
+  profiles:
+    default: local            # 프로필 미지정 시 local
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+server:
+  shutdown: graceful
