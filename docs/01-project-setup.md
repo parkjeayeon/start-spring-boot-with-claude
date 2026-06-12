@@ -92,7 +92,7 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")   // DB별 모듈은 여전히 별도
     testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
 
-    // Cycle 2 — MapStruct
+    // Cycle 1 — MapStruct
     implementation("org.mapstruct:mapstruct:1.6.3")
     annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
     // Lombok과 함께 쓸 때 필수: Lombok이 먼저 처리되도록 바인딩

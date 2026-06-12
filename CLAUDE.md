@@ -20,6 +20,9 @@ Java 25 · Spring Boot 4.1.x · Gradle Wrapper(Kotlin DSL) · PostgreSQL 17(Dock
 | [docs/04-security.md](docs/04-security.md) | Security + JWT |
 | [docs/05-observability.md](docs/05-observability.md) | Logging, Actuator, Swagger, 성능 측정 |
 | [docs/06-testing-quality.md](docs/06-testing-quality.md) | 테스트, Spotless, CI |
+| `docs/notes/` | 사이클별 학습 노트 (옵시디언 형식) |
+| `docs/perf/` | 성능 실험 기록 (실험 시작 후 생성) |
+| `playground/src/.../README.md` | 코드 폴더별 어노테이션·플로우 해설 (NestJS/Python 대응 포함) — 새 폴더 추가 시 같이 작성 |
 
 ## 핵심 컨벤션 요약
 

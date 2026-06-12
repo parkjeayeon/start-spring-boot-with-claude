@@ -48,19 +48,37 @@
 
 각 사이클은 "목표 → 작업 → 완료 기준(체크포인트)"으로 구성된다. 순서는 권장이며, 한 사이클이 끝날 때마다 커밋을 의미 있는 단위로 나눠서 남긴다.
 
-### Cycle 0 — 최소 골격
+### Cycle 0 — 최소 골격 ✅ (2026-06-12 완료)
 
 - **목표**: 실행되는 빈 서버. 이후 모든 실험의 베이스라인.
 - **작업**: Initializr로 프로젝트 생성(Web MVC, JPA, PostgreSQL, Lombok), 환경별 프로필 구성, Docker Compose로 PostgreSQL 기동, 헬스 확인용 엔드포인트 1개.
 - **체크포인트**: `./gradlew bootRun` 으로 서버가 뜨고 DB 연결이 성공한다.
 - **참고**: [01-project-setup.md](01-project-setup.md)
 
-### Cycle 1 — 도메인 + Flyway
+### Cycle 1 — 도메인 + Flyway ✅ (2026-06-12 완료)
 
 - **목표**: 게시판(Post) CRUD와 스키마 버전 관리.
 - **작업**: Flyway 도입(`V1__create_post.sql`), Post Entity/Repository/Service/Controller, `ddl-auto: validate` 적용.
 - **체크포인트**: 마이그레이션이 자동 적용되고 CRUD API가 동작한다.
-- **참고**: [03-data.md](03-data.md), [02-conventions.md](02-conventions.md)
+- **참고**: [03-data.md](03-data.md), [02-conventions.md](02-conventions.md) · 학습 노트: [notes/cycle-01-domain-flyway.md](notes/cycle-01-domain-flyway.md)
+
+**진행 순서** (스키마 먼저, 엔티티는 거기에 맞추고, 안쪽 레이어에서 바깥으로):
+
+| 순서 | 작업 | 위치 |
+|---|---|---|
+| 1 | `V1__create_post.sql` 작성 ([03-data.md](03-data.md)에 SQL 전문 있음) | `src/main/resources/db/migration/` |
+| 2 | 기동 → Flyway 적용 확인 (`flyway_schema_history` 테이블 생김) | — |
+| 3 | `BaseTimeEntity` + `JpaConfig`(@EnableJpaAuditing) | `global/common/`, `global/config/` |
+| 4 | `Post` 엔티티 (정적 팩토리, Setter 금지 — [03-data.md](03-data.md) 예시) → 기동해서 validate 통과 확인 | `domain/post/entity/` |
+| 5 | `PostRepository` | `domain/post/` |
+| 6 | DTO(record) + `PostMapper`(MapStruct) — 의존성은 build.gradle.kts에 추가됨 | `domain/post/dto/`, Mapper는 `domain/post/` |
+| 7 | `PostService` (@Transactional) | `domain/post/` |
+| 8 | `PostController` | `domain/post/` |
+| 9 | curl로 CRUD 수동 확인 | — |
+
+진행 상황: **1~9 전체 완료** (2026-06-12). curl 검증 결과 — CREATE 201 / GET 200 / UPDATE 200(dirty checking + updated_at 갱신 확인) / LIST 200(id desc 정렬) / DELETE 204 / 삭제 후 조회 500(Cycle 1 예상 동작, Cycle 2에서 404로) / 빈 title 400.
+
+> 공통 응답(ApiResponse)/예외 처리/페이지네이션은 Cycle 2 범위 — 지금은 DTO를 그대로 반환한다.
 
 ### Cycle 2 — 공통 응답/예외/Validation/페이지네이션
 
@@ -129,5 +147,6 @@
 ## 진행 규칙
 
 - 사이클을 마치면 이 문서의 해당 사이클에 완료 표시(✅)와 날짜를 남긴다.
+- 사이클을 진행하며 배운 것은 `docs/notes/cycle-{번호}-{주제}.md` 에 학습 노트로 정리한다. **옵시디언 형식**: YAML frontmatter(title/date/cycle/tags) + 콜아웃(`> [!warning]` 등) + 문서 간 위키링크(`[[00-roadmap]]`).
 - 성능 실험 결과는 `docs/perf/` 아래에 실험별 파일로 기록한다.
 - 기능 구현 시 테스트 문서는 글로벌 규칙대로 `docs/{feature}-test.md` 에 정리한다.

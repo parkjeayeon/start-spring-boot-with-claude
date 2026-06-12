@@ -12,8 +12,9 @@ com.example.playground
 │   │   ├── PostController.java
 │   │   ├── PostService.java
 │   │   ├── PostRepository.java
-│   │   ├── Post.java                # Entity
 │   │   ├── PostMapper.java          # MapStruct
+│   │   ├── entity/
+│   │   │   └── Post.java
 │   │   └── dto/
 │   │       ├── CreatePostRequest.java
 │   │       ├── UpdatePostRequest.java
@@ -27,7 +28,7 @@ com.example.playground
     └── security/                    # SecurityConfig, JwtTokenProvider, JwtAuthenticationFilter
 ```
 
-- 도메인 패키지 안은 파일 수가 적으므로 하위 패키지(`controller/`, `service/`)로 더 쪼개지 않는다. `dto/`만 분리.
+- 도메인 패키지 안은 파일 수가 적으므로 하위 패키지(`controller/`, `service/`)로 더 쪼개지 않는다. `entity/`와 `dto/`만 분리.
 - 도메인 간 참조는 Service 레이어에서만 한다 (PostService → UserService O, PostService → UserRepository X).
 
 ## 레이어 책임
@@ -40,6 +41,115 @@ com.example.playground
 
 - Controller는 Entity를 모른다. **요청/응답은 항상 DTO.**
 - 조회 메서드는 `@Transactional(readOnly = true)` 를 기본으로 한다.
+
+## 레이어 구현 예시 — Post
+
+최종 형태(Cycle 2의 ApiResponse/PageResponse/BusinessException 포함) 기준. **Cycle 1 시점에는** envelope 없이 `PostResponse`를 그대로 반환하고, 예외는 `orElseThrow()` 기본 예외로 두었다가 Cycle 2에서 교체한다.
+
+### Repository
+
+```java
+public interface PostRepository extends JpaRepository<Post, Long> {}
+```
+
+### Service
+
+```java
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)   // 클래스 기본은 읽기 전용
+public class PostService {
+
+    private final PostRepository postRepository;
+    private final PostMapper postMapper;
+
+    @Transactional                // 쓰기 메서드만 덮어쓴다
+    public PostResponse createPost(CreatePostRequest request) {
+        Post post = Post.create(request.title(), request.content());
+        return postMapper.toResponse(postRepository.save(post));
+    }
+
+    public PostResponse getPost(Long postId) {
+        return postMapper.toResponse(findPostOrThrow(postId));
+    }
+
+    public PageResponse<PostResponse> getPosts(Pageable pageable) {
+        // Cycle 1: PageResponse가 아직 없으므로 Page<PostResponse>를 그대로 반환
+        return PageResponse.from(postRepository.findAll(pageable).map(postMapper::toResponse));
+    }
+
+    @Transactional
+    public PostResponse updatePost(Long postId, UpdatePostRequest request) {
+        Post post = findPostOrThrow(postId);
+        post.update(request.title(), request.content());   // dirty checking — no save()
+        return postMapper.toResponse(post);
+    }
+
+    @Transactional
+    public void deletePost(Long postId) {
+        postRepository.delete(findPostOrThrow(postId));
+    }
+
+    private Post findPostOrThrow(Long postId) {
+        // Cycle 1: orElseThrow() 기본 예외(NoSuchElementException -> 500)로 시작,
+        // Cycle 2에서 BusinessException + ErrorCode로 교체 (404 + 공통 에러 형식)
+        return postRepository.findById(postId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+    }
+}
+```
+
+- 트랜잭션 컨벤션: **클래스 레벨 `@Transactional(readOnly = true)` + 쓰기 메서드만 `@Transactional`** — 조회 메서드에 어노테이션을 깜빡해도 안전한 쪽으로 기운다.
+- 변환(Entity → DTO)은 Service에서 끝낸다. `open-in-view: false`라 트랜잭션 밖에서 lazy 필드를 건드리면 예외가 나기 때문.
+- 반복되는 단건 조회는 private 헬퍼(`findPostOrThrow`)로.
+
+### Controller
+
+```java
+// Cycle 1: ApiResponse가 아직 없으므로 PostResponse / Page<PostResponse>를 직접 반환,
+// Cycle 2에서 모든 반환 타입을 ApiResponse<T>로 감싼다
+@RestController
+@RequestMapping("/api/posts")
+@RequiredArgsConstructor
+public class PostController {
+
+    private final PostService postService;
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<PostResponse> create(@Valid @RequestBody CreatePostRequest request) {
+        return ApiResponse.ok(postService.createPost(request));
+    }
+
+    @GetMapping("/{postId}")
+    public ApiResponse<PostResponse> get(@PathVariable Long postId) {
+        return ApiResponse.ok(postService.getPost(postId));
+    }
+
+    @GetMapping
+    public ApiResponse<PageResponse<PostResponse>> list(
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ApiResponse.ok(postService.getPosts(pageable));
+    }
+
+    @PutMapping("/{postId}")
+    public ApiResponse<PostResponse> update(
+            @PathVariable Long postId,
+            @Valid @RequestBody UpdatePostRequest request) {
+        return ApiResponse.ok(postService.updatePost(postId, request));
+    }
+
+    @DeleteMapping("/{postId}")
+    public ApiResponse<Void> delete(@PathVariable Long postId) {
+        postService.deletePost(postId);
+        return ApiResponse.ok(null);
+    }
+}
+```
+
+- 메서드명은 짧게 (`create`, `get`, `list`, `update`, `delete`) — URL이 이미 도메인을 말해준다.
+- 상태 코드: 생성만 `@ResponseStatus(CREATED)`, 나머지는 200. 에러 상태 코드는 예외 → `GlobalExceptionHandler`가 결정.
+- `@RequestBody` 앞에 `@Valid` 필수 — 빠뜨리면 검증이 조용히 건너뛰어진다.
 
 ## DTO 규칙
 
